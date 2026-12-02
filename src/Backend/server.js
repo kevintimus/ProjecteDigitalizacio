@@ -5,6 +5,8 @@ import { crearConfigBaseDades } from './dbConf.js';
 import {initModels} from './Models/init-models.js'
 import * as path from "node:path";
 import multer from 'multer';
+import fs from 'node:fs';
+
 
 
 //cd .\src\Backend\
@@ -36,7 +38,7 @@ const __dirname = import.meta.dirname;
 app.get('/api/getAlumnes', async (req, res) => {
   try {
     const alum = await alumnes.findAll()
-    res.json(alum)
+    res.json(alum.map(conFotoValida))
   } catch (error) {
     console.error("Error en el get /api/getAlumnes");
     console.error(error);
@@ -50,7 +52,7 @@ app.get('/api/getAlumnes', async (req, res) => {
 app.get('/api/getAlumnes/:id', async (req, res) => {
   try {
     const alum = await alumnes.findByPk(req.params.id)
-    res.json(alum)
+    res.json(conFotoValida(alum))
   } catch (error) {
     console.error("Error en el get /api/getAlumnes/:id");
     console.error(error);
@@ -67,7 +69,7 @@ app.get('/api/getAlumnes/registre/:id', async (req, res) => {
     const alum = await alumnes.findByPk(req.params.id, {
       attributes: ['nom_alum', 'cog1_alum', 'cog2_alum', 'foto_alum', 'susceptible']
     })
-    res.json(alum)
+    res.json(conFotoValida(alum))
   } catch (error) {
     console.error("Error en el get /api/getAlumnes/registre/:id");
     console.error(error);
@@ -560,6 +562,19 @@ const upload = multer({
 app.post('/api/SubirFotos', upload.array('fotos', 2000), (req, res) => {
   res.json({ subidas: req.files.map(f => f.filename) });
 });
+
+
+// Si la foto del alumno no existe en /fotos, devolvemos foto_alum sin nada
+// para que el frontend muestre las iniciales
+const conFotoValida = (alum) => {
+  if (!alum) return alum;
+  const obj = alum.toJSON();
+  if (obj.foto_alum && !fs.existsSync(path.join(__dirname, 'fotos', obj.foto_alum))) {
+    obj.foto_alum = '';
+  }
+  return obj;
+};
+
 //endregion
 
 app.listen(PORT, () => console.log(`Servidor en puerto ${PORT}`));

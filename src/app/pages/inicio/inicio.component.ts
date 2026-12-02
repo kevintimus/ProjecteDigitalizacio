@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
 import {Alumno, formatearFecha, obtenerIniciales, obtenerNombreCompleto, Profesor, Salida} from '../../core/models';
+
 
 @Component({
   selector: 'app-inicio',
@@ -12,7 +13,7 @@ import {Alumno, formatearFecha, obtenerIniciales, obtenerNombreCompleto, Profeso
   imports: [FormsModule, RouterLink, DatePipe],
   templateUrl: './inicio.component.html',
 })
-export class InicioComponent {
+export class InicioComponent implements OnInit, OnDestroy {
   codigoAlumno = '';
   correoBuscado = '';
   alumnoSeleccionado: Alumno | null = null;
@@ -123,5 +124,35 @@ export class InicioComponent {
   public buscarProfesorElegido(): Profesor | undefined {
     const texto = this.normalizar(this.profesorElegido);
     return this.datosService.profesores.find(p => this.normalizar(obtenerNombreCompleto(p)) === texto);
+  }
+
+  private temporizador?: ReturnType<typeof setInterval>;
+  private avisados = new Set<number>();
+
+  ngOnInit(): void {
+    this.temporizador = setInterval(() => this.revisarTiempos(), 30_000);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.temporizador);
+  }
+
+  private revisarTiempos(): void {
+    const enBano = this.alumnosEnBano;
+
+    // Olvida las salidas que ya se han cerrado
+    const idsAbiertos = new Set(enBano.map(r => r.salida.id));
+    for (const id of this.avisados) {
+      if (!idsAbiertos.has(id)) this.avisados.delete(id);
+    }
+
+    // Avisa una sola vez por salida que llegue a 10 minutos
+    const hayNuevos = enBano.some(r => r.minutosFuera >= 10 && !this.avisados.has(r.salida.id));
+    enBano
+      .filter(r => r.minutosFuera >= 10)
+      .forEach(r => this.avisados.add(r.salida.id));
+
+    if (hayNuevos) {
+      new Audio('sirena.mp3').play().catch(() => {});    }
   }
 }
